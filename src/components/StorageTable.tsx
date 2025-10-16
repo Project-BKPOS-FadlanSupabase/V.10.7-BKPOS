@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
 import { Product, usePOS } from '@/contexts/POSContext';
 import {
   Table,
@@ -11,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Plus, Minus, Package, Search, Info } from 'lucide-react';
+import { Plus, Minus, Package, Search, InfoIcon } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -38,11 +39,11 @@ export function StorageTable() {
   const [isOpen, setIsOpen] = useState(false);
   const [adjustmentType, setAdjustmentType] = useState<'add' | 'subtract'>('add');
   const [isLoading, setIsLoading] = useState(false);
+  const [categories, setCategories] = useState([]);
   const [newProductData, setNewProductData] = useState({
     name: '',
-    sku: '',
     price: 0,
-    category: '',
+    category_id: '',
     description: '',
     initial_stock: 0
   });
@@ -127,19 +128,41 @@ export function StorageTable() {
     }
   };
 
+  // Fetch categories when dialog opens
+  const fetchCategories = async () => {
+    try {
+      const { data: categoriesData, error } = await supabase
+        .from('categories')
+        .select('id, name, code');
+      
+      if (error) throw error;
+      setCategories(categoriesData);
+    } catch (error) {
+      toast({
+        title: 'Gagal mengambil data kategori',
+        description: error instanceof Error ? error.message : 'Terjadi kesalahan',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const handleAddProduct = async () => {
     try {
       setIsLoading(true);
-      await addProduct(newProductData);
+      await addProduct({
+        ...newProductData,
+        storage_stock: newProductData.initial_stock
+      });
+      
       setIsAddProductOpen(false);
       setNewProductData({
         name: '',
-        sku: '',
         price: 0,
-        category: '',
+        category_id: '',
         description: '',
         initial_stock: 0
       });
+      
       toast({
         title: 'Berhasil',
         description: 'Produk baru telah ditambahkan',
@@ -184,7 +207,14 @@ export function StorageTable() {
         </div>
 
         {/* Add Product Dialog */}
-        <Dialog open={isAddProductOpen} onOpenChange={setIsAddProductOpen}>
+        <Dialog 
+          open={isAddProductOpen} 
+          onOpenChange={(open) => {
+            setIsAddProductOpen(open);
+            if (open) {
+              fetchCategories();
+            }
+          }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Tambah Produk Baru</DialogTitle>
@@ -201,14 +231,6 @@ export function StorageTable() {
                     id="name"
                     value={newProductData.name}
                     onChange={(e) => setNewProductData(prev => ({ ...prev, name: e.target.value }))}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="sku">SKU</Label>
-                  <Input
-                    id="sku"
-                    value={newProductData.sku}
-                    onChange={(e) => setNewProductData(prev => ({ ...prev, sku: e.target.value }))}
                   />
                 </div>
                 <div className="grid gap-2">
@@ -232,11 +254,19 @@ export function StorageTable() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="category">Kategori</Label>
-                  <Input
+                  <select
                     id="category"
-                    value={newProductData.category}
-                    onChange={(e) => setNewProductData(prev => ({ ...prev, category: e.target.value }))}
-                  />
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    value={newProductData.category_id}
+                    onChange={(e) => setNewProductData(prev => ({ ...prev, category_id: e.target.value }))}
+                  >
+                    <option value="">Pilih Kategori</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="description">Deskripsi</Label>

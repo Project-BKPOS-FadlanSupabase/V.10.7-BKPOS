@@ -1,17 +1,8 @@
-import React, { createContext, useContext, useReducer, ReactNode, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useReducer, ReactNode, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
-import * as db from '@/lib/db';
-import {
-  calculateSubtotal,
-  calculateTaxAmount,
-  calculateTotal
-} from '@/lib/calculations';
-import { RealtimeChannel } from '@supabase/supabase-js';
+import * as db from '@/lib/database';
 import { returnCashierStock } from '@/lib/returnStock';
-import * as stockManagement from '@/lib/stockManagement';
 import { useAuth } from './AuthContext';
-import { supabase } from '@/lib/supabase';
-import { processSale } from '@/lib/processSale';
 
 export interface CashierStock {
   cashier_id: string;
@@ -40,15 +31,16 @@ export interface Category {
 export interface Product {
   id: string;
   name: string;
-  price: number;
-  storage_stock: number;
-  category_id: string;
-  category_code: string;
   sku: string;
+  price: number;
+  category?: string;
   description?: string;
-  image?: string;
+  storage_stock: number;
   cashier_stock: Record<string, number>;
-  total_stock?: number;
+  total_stock: number;
+  initial_stock?: number;
+  created_at?: string;
+  updated_at?: string;
   stock?: number; // For compatibility with cart operations
 }
 
@@ -66,15 +58,13 @@ export interface CartItem {
   product: {
     id: string;
     name: string;
-    price: number;
-    storage_stock: number;
-    category_id: string;
-    category_code: string;
     sku: string;
+    price: number;
+    category?: string;
     description?: string;
-    image?: string;
+    storage_stock: number;
     cashier_stock: Record<string, number>;
-    total_stock?: number;
+    total_stock: number;
   };
   quantity: number;
 }
